@@ -23,7 +23,9 @@ Alibaba Cloud Connection
 Authenticating to Alibaba Cloud
 -------------------------------
 
-Authentication may be performed using `Security Token Service (STS) or a signed URL <https://www.alibabacloud.com/help/doc-detail/32033.htm>`_ .
+Authentication may be performed using an AccessKey pair, or using temporary credentials
+issued by `Security Token Service (STS) <https://www.alibabacloud.com/help/en/ram/user-guide/what-is-sts>`_,
+for example the ones returned by ``AssumeRole`` for a RAM role.
 
 Default Connection IDs
 ----------------------
@@ -40,10 +42,12 @@ Extra (optional)
     Specify the extra parameters (as json dictionary) that can be used in Alibaba Cloud
     connection. The following parameters are all optional:
 
-    * ``auth_type``: Auth type used to access Alibaba Cloud resource. Only support 'AK' now.
+    * ``auth_type``: Auth type used to access Alibaba Cloud resource. Either ``AK`` for a permanent
+      AccessKey pair or ``STS`` for temporary credentials issued by Security Token Service.
 
     * ``access_key_id``: Access key ID for Alibaba Cloud user.
     * ``access_key_secret``: Access key secret for Alibaba Cloud user.
+    * ``security_token``: STS security token. Required when ``auth_type`` is ``STS``.
 
 Examples for the **Extra** field
 --------------------------------
@@ -54,4 +58,13 @@ Examples for the **Extra** field
       "auth_type": "AK",
       "access_key_id": "",
       "access_key_secret": ""
+    }
+
+.. code-block:: json
+
+    {
+      "auth_type": "STS",
+      "access_key_id": "",
+      "access_key_secret": "",
+      "security_token": ""
     }

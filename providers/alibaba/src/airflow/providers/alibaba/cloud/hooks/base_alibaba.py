@@ -27,10 +27,12 @@ class AccessKeyCredentials(NamedTuple):
 
     :param access_key_id: The Access Key ID for Alibaba Cloud authentication.
     :param access_key_secret: The Access Key Secret for Alibaba Cloud authentication.
+    :param security_token: The STS security token used with temporary credentials.
     """
 
     access_key_id: str
     access_key_secret: str
+    security_token: str | None = None
 
 
 class AlibabaBaseHook(BaseHook):
@@ -39,7 +41,8 @@ class AlibabaBaseHook(BaseHook):
 
     This hook provides a common interface for authenticating using Alibaba Cloud credentials.
 
-    Supports Access Key-based authentication.
+    Supports Access Key-based authentication, including temporary credentials obtained from
+    Alibaba Cloud Security Token Service (STS), such as the ones issued for a RAM role.
 
     :param alibaba_cloud_conn_id: The connection ID to use when fetching connection info.
     """
@@ -70,6 +73,9 @@ class AlibabaBaseHook(BaseHook):
             "access_key_secret": PasswordField(
                 lazy_gettext("Access Key Secret"), widget=BS3PasswordFieldWidget()
             ),
+            "security_token": PasswordField(
+                lazy_gettext("STS Security Token"), widget=BS3PasswordFieldWidget()
+            ),
         }
 
     def _get_field(self, field_name: str, default: Any = None) -> Any:
@@ -81,14 +87,19 @@ class AlibabaBaseHook(BaseHook):
         """
         Fetch Access Key Credential for authentication.
 
-        :return: AccessKeyCredentials object containing access_key_id and access_key_secret.
+        When ``security_token`` is set in the connection extra, temporary credentials
+        obtained from Security Token Service (STS) are returned as well.
+
+        :return: AccessKeyCredentials object containing access_key_id, access_key_secret
+            and security_token (if any).
         """
         access_key_id = self._get_field("access_key_id", None)
         access_key_secret = self._get_field("access_key_secret", None)
+        security_token = self._get_field("security_token", None)
         if not access_key_id:
             raise ValueError("No access_key_id is specified.")
 
         if not access_key_secret:
             raise ValueError("No access_key_secret is specified.")
 
-        return AccessKeyCredentials(access_key_id, access_key_secret)
+        return AccessKeyCredentials(access_key_id, access_key_secret, security_token)

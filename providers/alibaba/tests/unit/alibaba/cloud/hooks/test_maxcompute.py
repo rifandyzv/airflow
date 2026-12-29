@@ -132,3 +132,29 @@ class TestMaxComputeHook:
         )
 
         mock_client.stop_instance.assert_called_once()
+
+    @mock.patch("airflow.providers.alibaba.cloud.hooks.maxcompute.ODPS", autospec=True)
+    def test_get_client_with_ak(self, mock_odps):
+        self.hook.get_client(project=MOCK_MAXCOMPUTE_PROJECT, endpoint=MOCK_MAXCOMPUTE_ENDPOINT)
+
+        mock_odps.assert_called_once_with(
+            "mock_access_key_id",
+            "mock_access_key_secret",
+            project=MOCK_MAXCOMPUTE_PROJECT,
+            endpoint=MOCK_MAXCOMPUTE_ENDPOINT,
+            sts_token=None,
+        )
+
+    @mock.patch("airflow.providers.alibaba.cloud.hooks.maxcompute.ODPS", autospec=True)
+    def test_get_client_with_sts_token(self, mock_odps):
+        self.hook.extras["security_token"] = "mock_security_token"
+
+        self.hook.get_client(project=MOCK_MAXCOMPUTE_PROJECT, endpoint=MOCK_MAXCOMPUTE_ENDPOINT)
+
+        mock_odps.assert_called_once_with(
+            "mock_access_key_id",
+            "mock_access_key_secret",
+            project=MOCK_MAXCOMPUTE_PROJECT,
+            endpoint=MOCK_MAXCOMPUTE_ENDPOINT,
+            sts_token="mock_security_token",
+        )

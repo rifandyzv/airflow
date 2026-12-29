@@ -33,6 +33,10 @@ if TYPE_CHECKING:
 
 T = TypeVar("T", bound=Callable)
 
+# Auth types accepted in the connection extra. ``AK`` uses a permanent AccessKey pair,
+# ``STS`` uses temporary credentials issued by Security Token Service (for example for a RAM role).
+SUPPORTED_AUTH_TYPES = ("AK", "STS")
+
 
 def provide_bucket_name(func: T) -> T:
     """Unify bucket name and key if a key is provided but not a bucket name."""
@@ -379,12 +383,20 @@ class OSSHook(BaseHook):
         return [obj.key for page in paginator.iter_page(request) for obj in page.contents or []]
 
     def get_credential(self) -> oss.credentials.StaticCredentialsProvider:
+        """
+        Build the credentials provider for the OSS client.
+
+        Supports both permanent AccessKey pairs (``auth_type`` set to ``AK``) and
+        temporary credentials issued by Security Token Service, such as the ones
+        returned by ``AssumeRole`` for a RAM role (``auth_type`` set to ``STS``).
+        For ``STS`` the ``security_token`` field must be set in the connection extra.
+        """
         extra_config = self.oss_conn.extra_dejson
         auth_type = extra_config.get("auth_type", None)
         if not auth_type:
             raise ValueError("No auth_type specified in extra_config. ")
 
-        if auth_type != "AK":
+        if auth_type not in SUPPORTED_AUTH_TYPES:
             raise ValueError(f"Unsupported auth_type: {auth_type}")
         oss_access_key_id = extra_config.get("access_key_id", None)
         oss_access_key_secret = extra_config.get("access_key_secret", None)
@@ -394,7 +406,13 @@ class OSSHook(BaseHook):
         if not oss_access_key_secret:
             raise ValueError(f"No access_key_secret is specified for connection: {self.oss_conn_id}")
 
-        return oss.credentials.StaticCredentialsProvider(oss_access_key_id, oss_access_key_secret)
+        security_token = extra_config.get("security_token", None)
+        if auth_type == "STS" and not security_token:
+            raise ValueError(f"No security_token is specified for connection: {self.oss_conn_id}")
+
+        return oss.credentials.StaticCredentialsProvider(
+            oss_access_key_id, oss_access_key_secret, security_token=security_token
+        )
 
     def get_default_region(self) -> str:
         extra_config = self.oss_conn.extra_dejson
@@ -402,7 +420,7 @@ class OSSHook(BaseHook):
         if not auth_type:
             raise ValueError("No auth_type specified in extra_config. ")
 
-        if auth_type != "AK":
+        if auth_type not in SUPPORTED_AUTH_TYPES:
             raise ValueError(f"Unsupported auth_type: {auth_type}")
 
         default_region = extra_config.get("region", None)

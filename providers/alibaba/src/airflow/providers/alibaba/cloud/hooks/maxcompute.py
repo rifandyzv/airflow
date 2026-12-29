@@ -128,6 +128,9 @@ class MaxComputeHook(AlibabaBaseHook):
         """
         Get an authenticated MaxCompute ODPS Client.
 
+        Temporary credentials obtained from Security Token Service (for example for a
+        RAM role) are supported by setting ``security_token`` in the connection extra.
+
         :param project_id: Project ID for the project which the client acts on behalf of.
         :param location: Default location for jobs / datasets / tables.
         """
@@ -138,6 +141,7 @@ class MaxComputeHook(AlibabaBaseHook):
             creds.access_key_secret,
             project=project,
             endpoint=endpoint,
+            sts_token=creds.security_token,
         )
 
     @fallback_to_default_project_endpoint

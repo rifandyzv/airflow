@@ -21,6 +21,7 @@ import json
 from unittest import mock
 
 import alibabacloud_oss_v2 as oss
+import pytest
 
 from airflow.providers.alibaba.cloud.hooks.oss import OSSHook
 from airflow.providers.common.compat.sdk import Connection
@@ -58,7 +59,57 @@ class TestOSSHook:
     @mock.patch(OSS_STRING.format("oss.credentials.StaticCredentialsProvider"), autospec=True)
     def test_get_credential(self, mock_provider):
         self.hook.get_credential()
-        mock_provider.assert_called_once_with("mock_access_key_id", "mock_access_key_secret")
+        mock_provider.assert_called_once_with(
+            "mock_access_key_id", "mock_access_key_secret", security_token=None
+        )
+
+    @mock.patch(OSS_STRING.format("oss.credentials.StaticCredentialsProvider"), autospec=True)
+    def test_get_credential_with_sts_token(self, mock_provider):
+        self.hook.oss_conn = Connection(
+            extra=json.dumps(
+                {
+                    "auth_type": "STS",
+                    "access_key_id": "mock_access_key_id",
+                    "access_key_secret": "mock_access_key_secret",
+                    "security_token": "mock_security_token",
+                    "region": "mock_region",
+                }
+            )
+        )
+
+        self.hook.get_credential()
+
+        mock_provider.assert_called_once_with(
+            "mock_access_key_id", "mock_access_key_secret", security_token="mock_security_token"
+        )
+
+    def test_get_credential_sts_without_token_raises(self):
+        self.hook.oss_conn = Connection(
+            extra=json.dumps(
+                {
+                    "auth_type": "STS",
+                    "access_key_id": "mock_access_key_id",
+                    "access_key_secret": "mock_access_key_secret",
+                }
+            )
+        )
+
+        with pytest.raises(ValueError, match="No security_token is specified"):
+            self.hook.get_credential()
+
+    def test_get_credential_unsupported_auth_type_raises(self):
+        self.hook.oss_conn = Connection(
+            extra=json.dumps(
+                {
+                    "auth_type": "RAM_ROLE",
+                    "access_key_id": "mock_access_key_id",
+                    "access_key_secret": "mock_access_key_secret",
+                }
+            )
+        )
+
+        with pytest.raises(ValueError, match="Unsupported auth_type: RAM_ROLE"):
+            self.hook.get_credential()
 
     @mock.patch(OSS_STRING.format("OSSHook._get_client"), autospec=True)
     def test_get_bucket(self, mock_get_client):

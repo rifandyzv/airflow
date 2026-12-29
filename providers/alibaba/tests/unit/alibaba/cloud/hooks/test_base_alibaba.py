@@ -26,6 +26,7 @@ from airflow.providers.common.compat.sdk import Connection
 MOCK_MAXCOMPUTE_CONN_ID = "mock_id"
 MOCK_ACCESS_KEY_ID = "mock_access_key_id"
 MOCK_ACCESS_KEY_SECRET = "mock_access_key_secret"
+MOCK_SECURITY_TOKEN = "mock_security_token"
 
 
 class TestAlibabaBaseHook:
@@ -40,6 +41,7 @@ class TestAlibabaBaseHook:
                     {
                         "access_key_id": MOCK_ACCESS_KEY_ID,
                         "access_key_secret": MOCK_ACCESS_KEY_SECRET,
+                        "security_token": MOCK_SECURITY_TOKEN,
                     }
                 ),
             )
@@ -51,9 +53,11 @@ class TestAlibabaBaseHook:
         creds = AccessKeyCredentials(
             access_key_id=MOCK_ACCESS_KEY_ID,
             access_key_secret=MOCK_ACCESS_KEY_SECRET,
+            security_token=MOCK_SECURITY_TOKEN,
         )
 
         creds = self.hook.get_access_key_credential()
 
         assert creds.access_key_id == MOCK_ACCESS_KEY_ID
         assert creds.access_key_secret == MOCK_ACCESS_KEY_SECRET
+        assert creds.security_token == MOCK_SECURITY_TOKEN

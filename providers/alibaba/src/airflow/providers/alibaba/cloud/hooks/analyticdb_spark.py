@@ -36,6 +36,10 @@ from alibabacloud_tea_openapi.models import Config
 from airflow.providers.common.compat.sdk import AirflowException, BaseHook
 from airflow.utils.log.logging_mixin import LoggingMixin
 
+# Auth types accepted in the connection extra. ``AK`` uses a permanent AccessKey pair,
+# ``STS`` uses temporary credentials issued by Security Token Service (for example for a RAM role).
+SUPPORTED_AUTH_TYPES = ("AK", "STS")
+
 
 class AppState(Enum):
     """
@@ -326,13 +330,20 @@ class AnalyticDBSparkHook(BaseHook, LoggingMixin):
         return True
 
     def get_adb_spark_client(self) -> Client:
-        """Get valid AnalyticDB MySQL Spark client."""
+        """
+        Get valid AnalyticDB MySQL Spark client.
+
+        Supports both permanent AccessKey pairs (``auth_type`` set to ``AK``) and
+        temporary credentials issued by Security Token Service (``auth_type`` set to
+        ``STS``), such as the ones returned by ``AssumeRole`` for a RAM role.
+        For ``STS`` the ``security_token`` field must be set in the connection extra.
+        """
         extra_config = self.adb_spark_conn.extra_dejson
         auth_type = extra_config.get("auth_type", None)
         if not auth_type:
             raise ValueError("No auth_type specified in extra_config.")
 
-        if auth_type != "AK":
+        if auth_type not in SUPPORTED_AUTH_TYPES:
             raise ValueError(f"Unsupported auth_type: {auth_type}")
         adb_spark_access_key_id = extra_config.get("access_key_id", None)
         adb_spark_access_secret = extra_config.get("access_key_secret", None)
@@ -342,10 +353,15 @@ class AnalyticDBSparkHook(BaseHook, LoggingMixin):
         if not adb_spark_access_secret:
             raise ValueError(f"No access_key_secret is specified for connection: {self.adb_spark_conn_id}")
 
+        security_token = extra_config.get("security_token", None)
+        if auth_type == "STS" and not security_token:
+            raise ValueError(f"No security_token is specified for connection: {self.adb_spark_conn_id}")
+
         return Client(
             Config(
                 access_key_id=adb_spark_access_key_id,
                 access_key_secret=adb_spark_access_secret,
+                security_token=security_token,
                 endpoint=f"adb.{self.region}.aliyuncs.com",
             )
         )
@@ -357,7 +373,7 @@ class AnalyticDBSparkHook(BaseHook, LoggingMixin):
         if not auth_type:
             raise ValueError("No auth_type specified in extra_config. ")
 
-        if auth_type != "AK":
+        if auth_type not in SUPPORTED_AUTH_TYPES:
             raise ValueError(f"Unsupported auth_type: {auth_type}")
 
         default_region = extra_config.get("region", None)

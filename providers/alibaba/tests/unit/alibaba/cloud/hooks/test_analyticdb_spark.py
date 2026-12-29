@@ -17,8 +17,10 @@
 # under the License.
 from __future__ import annotations
 
+import json
 from unittest import mock
 
+import pytest
 from alibabacloud_adb20211201.models import (
     GetSparkAppLogResponse,
     GetSparkAppLogResponseBody,
@@ -34,6 +36,7 @@ from alibabacloud_adb20211201.models import (
 )
 
 from airflow.providers.alibaba.cloud.hooks.analyticdb_spark import AnalyticDBSparkHook
+from airflow.providers.common.compat.sdk import Connection
 
 from unit.alibaba.cloud.utils.analyticdb_spark_mock import mock_adb_spark_hook_default_project_id
 
@@ -202,3 +205,67 @@ class TestAnalyticDBSparkHook:
 
         # Then
         mock_service.assert_called_once_with(mock.ANY)
+
+    @mock.patch(ADB_SPARK_STRING.format("Client"), autospec=True)
+    def test_get_adb_spark_client_with_ak(self, mock_client):
+        """Test the client uses permanent AccessKey credentials by default."""
+        self.hook.get_adb_spark_client()
+
+        config = mock_client.call_args.args[0]
+        assert config.access_key_id == "mock_access_key_id"
+        assert config.access_key_secret == "mock_access_key_secret"
+        assert config.security_token is None
+
+    @mock.patch(ADB_SPARK_STRING.format("Client"), autospec=True)
+    def test_get_adb_spark_client_with_sts_token(self, mock_client):
+        """Test the client passes the STS token as part of temporary credentials."""
+        self.hook.adb_spark_conn = Connection(
+            extra=json.dumps(
+                {
+                    "auth_type": "STS",
+                    "access_key_id": "mock_access_key_id",
+                    "access_key_secret": "mock_access_key_secret",
+                    "security_token": "mock_security_token",
+                    "region": "mock_region",
+                }
+            )
+        )
+
+        self.hook.get_adb_spark_client()
+
+        config = mock_client.call_args.args[0]
+        assert config.access_key_id == "mock_access_key_id"
+        assert config.access_key_secret == "mock_access_key_secret"
+        assert config.security_token == "mock_security_token"
+
+    def test_get_adb_spark_client_sts_without_token_raises(self):
+        """Test that STS auth requires a security token."""
+        self.hook.adb_spark_conn = Connection(
+            extra=json.dumps(
+                {
+                    "auth_type": "STS",
+                    "access_key_id": "mock_access_key_id",
+                    "access_key_secret": "mock_access_key_secret",
+                    "region": "mock_region",
+                }
+            )
+        )
+
+        with pytest.raises(ValueError, match="No security_token is specified"):
+            self.hook.get_adb_spark_client()
+
+    def test_get_adb_spark_client_unsupported_auth_type_raises(self):
+        """Test that unknown auth types are rejected."""
+        self.hook.adb_spark_conn = Connection(
+            extra=json.dumps(
+                {
+                    "auth_type": "RAM_ROLE",
+                    "access_key_id": "mock_access_key_id",
+                    "access_key_secret": "mock_access_key_secret",
+                    "region": "mock_region",
+                }
+            )
+        )
+
+        with pytest.raises(ValueError, match="Unsupported auth_type: RAM_ROLE"):
+            self.hook.get_adb_spark_client()
